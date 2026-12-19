@@ -153,15 +153,8 @@ footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
         </fieldset>
         <fieldset id="mc-set">
           <legend>최성보 대상자 판정</legend>
-          <div class="row"><label for="mc-mode">판정 방식</label><select id="mc-mode"><option value="A">A. 원점수만</option><option value="B">B. 원점수 + 출석률</option></select></div>
           <div class="row"><label for="mc-cut">원점수 (미만)</label><input type="number" id="mc-cut" value="40" step="any" inputmode="decimal"></div>
-          <div id="mc-b" hidden>
-            <div class="row"><label for="att-min">출석률 (이상, %)</label><input type="number" id="att-min" value="66.67" min="0" max="100" step="any" inputmode="decimal"></div>
-            <label for="att-paste" class="tiny" style="display:block;margin-top:8px">학번과 출석률(%)을 엑셀에서 두 열로 복사해 붙여넣으세요 (한 줄에 한 명)</label>
-            <textarea id="att-paste" rows="5" placeholder="10101&#9;95.2&#10;10102&#9;88"></textarea>
-            <p class="tiny" id="att-info"></p>
-          </div>
-          <p class="tiny">A는 원점수가 기준 미만인 학생, B는 거기에 출석률이 기준 이상인 학생만 대상으로 봅니다. 기준값은 학교 기준에 맞게 고치세요.</p>
+          <p class="tiny">반올림한 원점수가 이 값 미만인 학생을 '최성보 대상자' 탭에 모읍니다. 출결 조건은 반영하지 않으니, 출석률은 나이스에서 따로 확인하세요.</p>
         </fieldset>
       </div>
     </details>
@@ -346,7 +339,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return { rows: rows, comp: comp.length, total: rows.length, allLoaded: allLoaded, bounds: b, tables: tables };
   }
 
-  window.__gradeApp = { mcTargets: mcTargets, parseAtt: parseAtt, parseSheet: parseSheet, compute: compute, state: state, setPerf: setPerf };
+  window.__gradeApp = { mcTargets: mcTargets, parseSheet: parseSheet, compute: compute, state: state, setPerf: setPerf };
 
   /* ---------- 화면 ---------- */
   function fmt(x) { return x === null || x === undefined ? '' : (Math.round(x * 100) / 100).toString(); }
@@ -357,35 +350,20 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     SLOTS.forEach(function (s) { var v = parseFloat($('#r-' + s.id).value); ratios[s.id] = isFinite(v) ? v : 0; });
     var cuts = {}; ['A', 'B', 'C', 'D'].forEach(function (k) { var v = parseFloat($('#c-' + k).value); cuts[k] = isFinite(v) ? v : 0; });
     var mcv = function (id, d) { var v = parseFloat($(id).value); return isFinite(v) ? v : d; };
-    var mc = { mode: $('#mc-mode').value, cut: mcv('#mc-cut', 40), attMin: mcv('#att-min', 66.67), att: parseAtt($('#att-paste').value) };
+    var mc = { cut: mcv('#mc-cut', 40) };
     return { ratios: ratios, cuts: cuts, mc: mc };
   }
 
   /* ---------- 최성보 대상자 ---------- */
-  function parseAtt(text) {
-    var map = {}, n = 0;
-    String(text || '').split(/\r?\n/).forEach(function (line) {
-      var p = line.trim().split(/[\t, ]+/); if (p.length < 2) return;
-      var id = String(p[0]).replace(/\D/g, ''), v = parseFloat(String(p[1]).replace('%', ''));
-      if (id.length === 5 && isFinite(v)) { map[+id] = v; n++; }
-    });
-    return { map: map, n: n };
-  }
-  /* 원점수(반올림한 정수)가 cut 미만인 학생. B방식은 출석률이 attMin 이상인 학생만. */
+  /* 원점수(반올림한 정수)가 cut 미만인 학생 */
   function mcTargets(res, mc) {
-    var list = [], noAtt = 0, lowAtt = 0, tested = 0;
+    var list = [], tested = 0;
     res.rows.forEach(function (r) {
       if (!r.complete) return; tested++;
-      if (!(r.score < mc.cut)) return;
-      var a = mc.mode === 'B' ? mc.att.map[r.id] : undefined, status = '대상';
-      if (mc.mode === 'B') {
-        if (a === undefined) { status = '출석 확인 필요'; noAtt++; }
-        else if (a < mc.attMin - 0.005) { lowAtt++; return; }
-      }
-      list.push({ r: r, att: a, status: status });
+      if (r.score < mc.cut) list.push({ r: r });
     });
     list.sort(function (x, y) { return x.r.score - y.r.score || x.r.id - y.r.id; });
-    return { list: list, noAtt: noAtt, lowAtt: lowAtt, tested: tested };
+    return { list: list, tested: tested };
   }
 
   function renderSlots() {
@@ -423,8 +401,6 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   function recompute() {
     var st = readSettings(), sum = 0;
-    $('#mc-b').hidden = st.mc.mode !== 'B';
-    $('#att-info').textContent = st.mc.att.n ? '출석률 ' + st.mc.att.n + '명 입력됨' : '';
     SLOTS.forEach(function (s) { sum += st.ratios[s.id]; });
     var el = $('#r-sum'); el.textContent = fmt(sum); el.classList.toggle('badsum', Math.abs(sum - 100) > 1e-6);
     var slots = {}, any = false;
@@ -465,21 +441,15 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   function st0() { return readSettings().mc; }
   function renderMc(mc) {
-    var res = state.result, a = mcTargets(res, mc), B = mc.mode === 'B';
+    var res = state.result, a = mcTargets(res, mc);
     state.mcResult = { mc: mc, a: a };
     $('#tab-mc').textContent = '최성보 대상자 (' + a.list.length + '명)';
-    var d = res.allLoaded ? '원점수 ' + fmt(mc.cut) + '점 미만' + (B ? ' · 출석률 ' + fmt(mc.attMin) + '% 이상' : '') + ' 학생입니다 (응시 ' + a.tested + '명 중 ' + a.list.length + '명). 미응시는 제외합니다.'
+    $('#mc-desc').textContent = res.allLoaded ? '원점수 ' + fmt(mc.cut) + '점 미만 학생입니다 (응시 ' + a.tested + '명 중 ' + a.list.length + '명). 미응시는 제외했고, 출결 조건은 반영하지 않았습니다.'
       : '점수 파일을 모두 올리면 대상자를 가려냅니다.';
-    if (B && res.allLoaded) {
-      if (a.noAtt) d += ' 출석률이 입력되지 않은 ' + a.noAtt + '명은 "출석 확인 필요"로 표시했어요.';
-      if (a.lowAtt) d += ' 출석률 기준에 못 미쳐 제외한 학생이 ' + a.lowAtt + '명 있습니다(미이수 여부는 따로 확인하세요).';
-    }
-    $('#mc-desc').textContent = d;
-    var heads = colHeads(false).concat(B ? ['출석률(%)', '판정'] : []);
+    var heads = colHeads(false);
     $('#mc-tbl').querySelector('thead').innerHTML = '<tr>' + heads.map(function (h) { return '<th scope="col">' + h + '</th>'; }).join('') + '</tr>';
     $('#mc-tbl').querySelector('tbody').innerHTML = a.list.length ? a.list.map(function (t) {
-      var cells = rowCells(t.r).concat(B ? [t.att === undefined ? '' : t.att, t.status] : []);
-      return '<tr>' + cells.map(function (v, i) { return '<td' + (v === '출석 확인 필요' ? ' class="na"' : '') + '>' + (v === null || v === '' ? '–' : (i >= 2 && i <= 3 + state.nPerf ? fmt(v) : esc(v))) + '</td>'; }).join('') + '</tr>';
+      return '<tr>' + rowCells(t.r).map(function (v, i) { return '<td>' + (v === null || v === '' ? '–' : (i >= 2 && i <= 3 + state.nPerf ? fmt(v) : esc(v))) + '</td>'; }).join('') + '</tr>';
     }).join('') : '<tr><td colspan="' + heads.length + '" class="miss">' + (res.allLoaded ? '해당하는 학생이 없습니다.' : '–') + '</td></tr>';
   }
 
@@ -551,11 +521,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       if (file) readFile(file).then(function (f) { state.files[id] = f; state.msg = []; recompute(); });
       t.value = ''; return;
     }
-    if (t.id === 'mc-mode') { recompute(); return; }
     if (t.id === 'perf-n') { setPerf(+t.value); state.msg = []; recompute(); return; }
     if (t.matches && t.matches('input[type=number]')) recompute();
   });
-  document.addEventListener('input', function (ev) { if (ev.target.matches && ev.target.matches('input[type=number]')) recompute(); if (ev.target.id === 'att-paste') recompute(); if (ev.target.id === 'q') drawRows(); });
+  document.addEventListener('input', function (ev) { if (ev.target.matches && ev.target.matches('input[type=number]')) recompute(); if (ev.target.id === 'q') drawRows(); });
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest ? ev.target.closest('button') : null; if (!t) return;
     if (t.dataset.clear) { delete state.files[t.dataset.clear]; state.msg = []; recompute(); }
@@ -608,11 +577,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var ws2 = XLSX.utils.aoa_to_sheet(cutsAoa()); ws2['!cols'] = [22, 16, 10, 12, 14].map(function (w) { return { wch: w }; });
     XLSX.utils.book_append_sheet(wb, ws2, '등급컷');
     if (state.mcResult) {
-      var mr = state.mcResult, B = mr.mc.mode === 'B';
-      var mrows = [colHeads(true).concat(B ? ['출석률(%)', '판정'] : [])].concat(mr.a.list.map(function (t) { return rowCells(t.r).map(function (v) { return v === null ? '' : v; }).concat(B ? [t.att === undefined ? '' : t.att, t.status] : []); }));
+      var mr = state.mcResult;
+      var mrows = [colHeads(true)].concat(mr.a.list.map(function (t) { return rowCells(t.r).map(function (v) { return v === null ? '' : v; }); }));
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(mrows), '최성보대상자');
     }
-    var set = [['항목', '값'], ['1차고사 반영비율(%)', st.ratios.e1], ['2차고사 반영비율(%)', st.ratios.e2]].concat(SLOTS.slice(2).map(function (x) { return [x.name + ' 반영비율(%)', st.ratios[x.id]]; }), [['성취도 A 이상', st.cuts.A], ['성취도 B 이상', st.cuts.B], ['성취도 C 이상', st.cuts.C], ['성취도 D 이상', st.cuts.D], ['최성보 판정 방식', st.mc.mode], ['최성보 원점수 미만', st.mc.cut]].concat(st.mc.mode === 'B' ? [['최성보 출석률 이상(%)', st.mc.attMin]] : []));
+    var set = [['항목', '값'], ['1차고사 반영비율(%)', st.ratios.e1], ['2차고사 반영비율(%)', st.ratios.e2]].concat(SLOTS.slice(2).map(function (x) { return [x.name + ' 반영비율(%)', st.ratios[x.id]]; }), [['성취도 A 이상', st.cuts.A], ['성취도 B 이상', st.cuts.B], ['성취도 C 이상', st.cuts.C], ['성취도 D 이상', st.cuts.D], ['최성보 원점수 미만', st.mc.cut]]);
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(set), '설정');
     XLSX.writeFile(wb, '성적등급결과' + (state.subject ? '_' + state.subject : '') + '.xlsx');
   });
