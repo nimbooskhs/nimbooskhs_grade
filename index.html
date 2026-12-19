@@ -129,7 +129,7 @@ footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
 
   <section class="card" aria-labelledby="h-files">
     <h2 id="h-files">1. 점수 파일 올리기</h2>
-    <p class="sub"><span id="sub-n">1차고사, 2차고사, 수행평가 2개</span> 파일(.xlsx)을 한꺼번에 끌어다 놓거나 선택하세요. 고사 종류는 파일 안의 제목으로 자동으로 구분합니다.</p>
+    <p class="sub"><span id="sub-n">지필평가 2개, 수행평가 2개</span> 파일(.xlsx)을 한꺼번에 끌어다 놓거나 선택하세요. 고사 종류는 파일 안의 제목으로 자동으로 구분합니다.</p>
     <label class="drop" id="drop" tabindex="-1">
       <input type="file" id="multi" accept=".xlsx,.xls" multiple>
       <strong>파일을 여기에 끌어다 놓거나 눌러서 선택</strong><br>
@@ -145,8 +145,10 @@ footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
       <div class="settings">
         <fieldset>
           <legend>반영비율 (%)</legend>
-          <div class="row"><label for="r-e1">1차고사</label><input type="number" id="r-e1" value="30" min="0" max="100" step="any" inputmode="decimal"></div>
-          <div class="row"><label for="r-e2">2차고사</label><input type="number" id="r-e2" value="30" min="0" max="100" step="any" inputmode="decimal"></div>
+          <div class="row"><label for="exam-n">지필평가 개수</label><select id="exam-n" aria-label="지필평가 개수"><option value="0">0개</option><option value="1">1개</option><option value="2" selected>2개</option><option value="3">3개</option></select></div>
+          <div class="row" data-erow="1"><label for="r-e1">1차고사</label><input type="number" id="r-e1" value="30" min="0" max="100" step="any" inputmode="decimal"></div>
+          <div class="row" data-erow="2"><label for="r-e2">2차고사</label><input type="number" id="r-e2" value="30" min="0" max="100" step="any" inputmode="decimal"></div>
+          <div class="row" data-erow="3" hidden><label for="r-e3">3차고사</label><input type="number" id="r-e3" value="0" min="0" max="100" step="any" inputmode="decimal"></div>
           <div class="row"><label for="perf-n">수행평가 개수</label><select id="perf-n" aria-label="수행평가 개수"><option value="1">1개</option><option value="2" selected>2개</option><option value="3">3개</option><option value="4">4개</option></select></div>
           <div class="row" data-prow="1"><label for="r-p1">수행평가1</label><input type="number" id="r-p1" value="20" min="0" max="100" step="any" inputmode="decimal"></div>
           <div class="row" data-prow="2"><label for="r-p2">수행평가2</label><input type="number" id="r-p2" value="20" min="0" max="100" step="any" inputmode="decimal"></div>
@@ -242,21 +244,28 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   'use strict';
   var SLOTS = [];
   var MAXSUB = 10;
-  function defSet() { return { r: { e1: '30', e2: '30', p1: '20', p2: '20', p3: '0', p4: '0' }, c: { A: '90', B: '80', C: '70', D: '60' }, mc: '40' }; }
-  function newSub() { return { files: {}, msg: [], nPerf: 2, set: defSet(), result: null, subject: '', mcResult: null }; }
+  function defSet() { return { r: { e1: '30', e2: '30', e3: '0', p1: '20', p2: '20', p3: '0', p4: '0' }, c: { A: '90', B: '80', C: '70', D: '60' }, mc: '40' }; }
+  function newSub() { return { files: {}, msg: [], nExam: 2, nPerf: 2, set: defSet(), result: null, subject: '', mcResult: null }; }
   var subjects = [newSub()], state = subjects[0];
-  function setPerf(n) {
-    n = Math.max(1, Math.min(4, n | 0)); state.nPerf = n;
-    SLOTS = [{ id: 'e1', name: '1차고사' }, { id: 'e2', name: '2차고사' }];
-    for (var i = 1; i <= n; i++) SLOTS.push({ id: 'p' + i, name: '수행평가' + i });
-    for (i = n + 1; i <= 4; i++) delete state.files['p' + i];
-    var sel = document.getElementById('perf-n'); if (sel) sel.value = String(n);
-    Array.prototype.forEach.call(document.querySelectorAll('[data-prow]'), function (el) { el.hidden = +el.getAttribute('data-prow') > n; });
-    var sn = document.getElementById('sub-n'); if (sn) sn.textContent = '1차고사, 2차고사, 수행평가 ' + n + '개';
+  function refreshCounts() {
+    var nE = state.nExam, nP = state.nPerf, i;
+    SLOTS = [];
+    for (i = 1; i <= nE; i++) SLOTS.push({ id: 'e' + i, name: i + '차고사' });
+    for (i = 1; i <= nP; i++) SLOTS.push({ id: 'p' + i, name: '수행평가' + i });
+    for (i = nE + 1; i <= 3; i++) delete state.files['e' + i];
+    for (i = nP + 1; i <= 4; i++) delete state.files['p' + i];
+    var se = document.getElementById('exam-n'); if (se) se.value = String(nE);
+    var sp = document.getElementById('perf-n'); if (sp) sp.value = String(nP);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-erow]'), function (el) { el.hidden = +el.getAttribute('data-erow') > nE; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-prow]'), function (el) { el.hidden = +el.getAttribute('data-prow') > nP; });
+    var sn = document.getElementById('sub-n'); if (sn) sn.textContent = '지필평가 ' + nE + '개, 수행평가 ' + nP + '개';
   }
+  function setPerf(n) { state.nPerf = Math.max(1, Math.min(4, n | 0)); refreshCounts(); }
+  function setExam(n) { state.nExam = Math.max(0, Math.min(3, n | 0)); refreshCounts(); }
   function colHeads(forSave) {
-    var h = ['학번', '과목', '1차고사', '2차고사'];
-    for (var i = 1; i <= state.nPerf; i++) h.push('수행평가' + i);
+    var h = ['학번', '과목'], i;
+    for (i = 1; i <= state.nExam; i++) h.push(i + '차고사');
+    for (i = 1; i <= state.nPerf; i++) h.push('수행평가' + i);
     return h.concat(forSave ? ['원점수(환산점수)', '원점수 성취도', '원점수 석차', '원점수 석차등급'] : ['원점수', '성취도', '석차', '석차등급']);
   }
   setPerf(2);
@@ -354,7 +363,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       r.rank = rk; r.grade = gradeOfRank(rk, b);
     });
     var tables = {};
-    ['e1', 'e2'].forEach(function (id) {
+    SL.forEach(function (sl) {
+      var id = sl.id; if (id.charAt(0) !== 'e') return;
       var vals = rows.filter(function (r) { return r[id] !== null; }).map(function (r) { return r[id]; });
       if (vals.length) tables[id] = cutTable(vals);
     });
@@ -362,7 +372,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return { rows: rows, comp: comp.length, total: rows.length, allLoaded: allLoaded, bounds: b, tables: tables };
   }
 
-  window.__gradeApp = { mcTargets: mcTargets, parseSheet: parseSheet, compute: compute, setPerf: setPerf };
+  window.__gradeApp = { mcTargets: mcTargets, parseSheet: parseSheet, compute: compute, setPerf: setPerf, setExam: setExam };
   Object.defineProperty(window.__gradeApp, 'state', { get: function () { return state; } });
   Object.defineProperty(window.__gradeApp, 'subjects', { get: function () { return subjects; } });
 
@@ -372,7 +382,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function setHtml(el, html) { if (el.__h !== html) { el.innerHTML = html; el.__h = html; } }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
-  var RIDS = ['e1', 'e2', 'p1', 'p2', 'p3', 'p4'];
+  var RIDS = ['e1', 'e2', 'e3', 'p1', 'p2', 'p3', 'p4'];
   function saveSettings() {
     var r = {}, c = {};
     RIDS.forEach(function (k) { r[k] = $('#r-' + k).value; });
@@ -387,13 +397,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function settingsOf(sub) {
     var num = function (x, d) { var v = parseFloat(x); return isFinite(v) ? v : d; };
     var ratios = {}, cuts = {};
-    ['e1', 'e2'].concat(['p1', 'p2', 'p3', 'p4'].slice(0, sub.nPerf)).forEach(function (k) { ratios[k] = num(sub.set.r[k], 0); });
+    ['e1', 'e2', 'e3'].slice(0, sub.nExam).concat(['p1', 'p2', 'p3', 'p4'].slice(0, sub.nPerf)).forEach(function (k) { ratios[k] = num(sub.set.r[k], 0); });
     ['A', 'B', 'C', 'D'].forEach(function (k) { cuts[k] = num(sub.set.c[k], 0); });
     return { ratios: ratios, cuts: cuts, mc: { cut: num(sub.set.mc, 40) } };
   }
   function readSettings() { saveSettings(); return settingsOf(state); }
   function subjectOfSub(sub) {
-    var ids = ['e1', 'e2', 'p1', 'p2', 'p3', 'p4'];
+    var ids = ['e1', 'e2', 'e3', 'p1', 'p2', 'p3', 'p4'];
     for (var i = 0; i < ids.length; i++) { var f = sub.files[ids[i]]; if (f && f.parsed && f.parsed.subject) return f.parsed.subject; }
     return '';
   }
@@ -416,7 +426,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }).join('') + '<button type="button" class="stab add" data-addsub="1"' + (subjects.length >= MAXSUB ? ' disabled' : '') + '>＋ 과목 추가</button>');
     $('#sub-del').disabled = subjects.length < 2;
   }
-  function useSub(sub) { state = sub; loadSettings(); setPerf(state.nPerf); }
+  function useSub(sub) { state = sub; loadSettings(); refreshCounts(); }
   function switchTo(i) { saveSettings(); useSub(subjects[i]); recompute(); }
   function addSub() { if (subjects.length >= MAXSUB) return; saveSettings(); subjects.push(newSub()); useSub(subjects[subjects.length - 1]); recompute(); }
 
@@ -497,8 +507,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     state.subject = subj;
     $('#tbl').querySelector('thead').innerHTML = '<tr>' + colHeads(false).map(function (h) { return '<th scope="col">' + h + '</th>'; }).join('') + '</tr>';
     drawRows(); renderMc(st0());
-    var names = { e1: '1차고사', e2: '2차고사', raw: '원점수(환산점수)' };
-    $('#cuts').innerHTML = ['e1', 'e2', 'raw'].filter(function (k) { return res.tables[k]; }).map(function (k) {
+    var names = { e1: '1차고사', e2: '2차고사', e3: '3차고사', raw: '원점수(환산점수)' };
+    $('#cuts').innerHTML = ['e1', 'e2', 'e3', 'raw'].filter(function (k) { return res.tables[k]; }).map(function (k) {
       var t = res.tables[k];
       return '<div><h3>' + names[k] + ' (응시 ' + t.n + '명)</h3><div class="scroll"><table><thead><tr><th>등급</th><th>누적 경계</th><th>인원</th><th>최고점</th><th>최저점(컷)</th></tr></thead><tbody>' +
         t.rows.map(function (r) { return '<tr><td>' + r.g + '등급</td><td>' + r.bound + '</td><td>' + r.count + '</td><td>' + (r.count ? fmt(r.max) : '-') + '</td><td><b>' + (r.count ? fmt(r.min) : '-') + '</b></td></tr>'; }).join('') +
@@ -516,14 +526,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var heads = colHeads(false);
     $('#mc-tbl').querySelector('thead').innerHTML = '<tr>' + heads.map(function (h) { return '<th scope="col">' + h + '</th>'; }).join('') + '</tr>';
     $('#mc-tbl').querySelector('tbody').innerHTML = a.list.length ? a.list.map(function (t) {
-      return '<tr>' + rowCells(t.r).map(function (v, i) { return '<td>' + (v === null || v === '' ? '–' : (i >= 2 && i <= 3 + state.nPerf ? fmt(v) : esc(v))) + '</td>'; }).join('') + '</tr>';
+      return '<tr>' + rowCells(t.r).map(function (v, i) { return '<td>' + (v === null || v === '' ? '–' : (i >= 2 && i < 2 + state.nExam + state.nPerf ? fmt(v) : esc(v))) + '</td>'; }).join('') + '</tr>';
     }).join('') : '<tr><td colspan="' + heads.length + '" class="miss">' + (res.allLoaded ? '해당하는 학생이 없습니다.' : '–') + '</td></tr>';
   }
 
   function rowCells(r) {
     var subj = state.subject || '';
     var na = r.complete ? null : '미응시';
-    var out = [r.id, subj, r.e1, r.e2]; for (var i = 1; i <= state.nPerf; i++) out.push(r['p' + i]);
+    var out = [r.id, subj], i; for (i = 1; i <= state.nExam; i++) out.push(r['e' + i]); for (i = 1; i <= state.nPerf; i++) out.push(r['p' + i]);
     return out.concat([r.complete ? r.score : na, r.complete ? r.achv : na, r.complete ? r.rank : na, r.complete ? r.grade : na]);
   }
 
@@ -536,10 +546,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       html.push('<tr>' + cells.map(function (v, i) {
         if (v === null) return '<td class="miss">–</td>';
         if (v === '미응시') return '<td class="na">미응시</td>';
-        return '<td>' + (i >= 2 && i <= 3 + state.nPerf ? fmt(v) : esc(v)) + '</td>';
+        return '<td>' + (i >= 2 && i < 2 + state.nExam + state.nPerf ? fmt(v) : esc(v)) + '</td>';
       }).join('') + '</tr>');
     });
-    $('#tbl').querySelector('tbody').innerHTML = html.join('') || '<tr><td colspan="' + (6 + state.nPerf) + '" class="miss">찾는 학번이 없습니다.</td></tr>';
+    $('#tbl').querySelector('tbody').innerHTML = html.join('') || '<tr><td colspan="' + (4 + state.nExam + state.nPerf) + '" class="miss">찾는 학번이 없습니다.</td></tr>';
   }
 
   /* ---------- 파일 처리 ---------- */
@@ -552,7 +562,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }).catch(function () { return { name: file.name, parsed: null }; });
   }
 
-  var SLOTNAME = { e1: '1차고사', e2: '2차고사' };
+  var SLOTNAME = { e1: '1차고사', e2: '2차고사', e3: '3차고사' };
   function autoAssign(sub, list) {
     sub.msg = [];
     var perf = [];
@@ -561,7 +571,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       if (!f.parsed) { sub.msg.push({ t: 'err', m: f.name + ': 일람표 형식(반 × 번호 표)을 찾지 못해 건너뛰었습니다.' }); return; }
       var p = f.parsed;
       if (p.kind === 'e') {
-        var id = /1\s*차/.test(p.exam) ? 'e1' : /2\s*차/.test(p.exam) ? 'e2' : '';
+        var mm = /([1-9])\s*차/.exec(p.exam), id = mm && +mm[1] <= 3 ? 'e' + mm[1] : '';
+        if (mm && +mm[1] > 3) { sub.msg.push({ t: 'warn', m: f.name + ': 지필평가는 3차까지만 지원해서 건너뛰었습니다.' }); return; }
+        if (id && +id[1] > sub.nExam) { sub.nExam = +id[1]; sub.msg.push({ t: 'info', m: '지필평가가 ' + id[1] + '차까지 있어 지필평가 개수를 ' + id[1] + '개로 늘렸어요. [2. 반영비율]에서 비율을 맞춰 주세요.' }); }
         if (!id) { sub.msg.push({ t: 'warn', m: f.name + ': 몇 차 고사인지 알 수 없어 아래 칸에서 직접 골라 주세요.' }); return; }
         if (sub.files[id] && sub.files[id].parsed) sub.msg.push({ t: 'warn', m: SLOTNAME[id] + ' 파일이 이미 있어 새 파일로 바꿨습니다.' });
         sub.files[id] = f;
@@ -596,7 +608,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     });
     if (touched.length > 1) touched.forEach(function (sb) { sb.msg.push({ t: 'info', m: '올린 파일을 과목별로 나눠 ' + touched.length + '개 탭에 넣었어요. 위쪽 과목 탭에서 옮겨 다닐 수 있습니다.' }); });
     if (touched.indexOf(state) < 0) state = touched[0];
-    loadSettings(); setPerf(state.nPerf);
+    loadSettings(); refreshCounts();
     touched.forEach(function (sb) { if (sb !== state) computeSub(sb); });
     recompute();
   }
@@ -615,6 +627,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       if (file) readFile(file).then(function (f) { state.files[id] = f; state.msg = []; recompute(); });
       t.value = ''; return;
     }
+    if (t.id === 'exam-n') { setExam(+t.value); state.msg = []; recompute(); return; }
     if (t.id === 'perf-n') { setPerf(+t.value); state.msg = []; recompute(); return; }
     if (t.matches && t.matches('input[type=number]')) recompute();
   });
@@ -655,8 +668,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   });
   function cutsAoa() {
     var res = state.result, out = [['고사별 5등급 컷 (석차등급 기준)'], ['점수는 소수점 아래까지 본 값입니다. 최저점이 해당 등급의 컷입니다.'], []];
-    var names = { e1: '1차고사', e2: '2차고사', raw: '원점수(환산점수)' };
-    ['e1', 'e2', 'raw'].forEach(function (k) {
+    var names = { e1: '1차고사', e2: '2차고사', e3: '3차고사', raw: '원점수(환산점수)' };
+    ['e1', 'e2', 'e3', 'raw'].forEach(function (k) {
       var t = res.tables[k]; if (!t) return;
       out.push([names[k] + ' (응시 ' + t.n + '명)'], ['등급', '누적 인원 경계', '인원', '최고점', '최저점(컷)']);
       t.rows.forEach(function (r) { out.push([r.g + '등급', r.bound, r.count, r.count ? r.max : '-', r.count ? r.min : '-']); });
@@ -678,7 +691,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       var idx = subjects.indexOf(sub), st = settingsOf(sub), pre = multi ? (idx + 1) + '.' + safeName(L[idx]).slice(0, 12) + '_' : '';
       withSub(sub, function () {
         var ws1 = XLSX.utils.aoa_to_sheet(tableAoa());
-        ws1['!cols'] = [9, 11, 10, 10].concat(colHeads(true).slice(4, 4 + sub.nPerf).map(function () { return 11; }), [16, 14, 11, 14]).map(function (w) { return { wch: w }; });
+        ws1['!cols'] = [9, 11].concat(colHeads(true).slice(2, 2 + sub.nExam + sub.nPerf).map(function () { return 11; }), [16, 14, 11, 14]).map(function (w) { return { wch: w }; });
         ws1['!freeze'] = { xSplit: 0, ySplit: 1 };
         XLSX.utils.book_append_sheet(wb, ws1, pre + '점수');
         var ws2 = XLSX.utils.aoa_to_sheet(cutsAoa()); ws2['!cols'] = [22, 16, 10, 12, 14].map(function (w) { return { wch: w }; });
