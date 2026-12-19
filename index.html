@@ -362,7 +362,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       if (!r.complete) return; tested++;
       if (r.score < mc.cut) list.push({ r: r });
     });
-    list.sort(function (x, y) { return x.r.score - y.r.score || x.r.id - y.r.id; });
+    list.sort(function (x, y) { return y.r.id - x.r.id; });
     return { list: list, tested: tested };
   }
 
